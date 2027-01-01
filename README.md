@@ -1,126 +1,69 @@
-# Deploying and Configuring an Azure Application Gateway with Content-Based Routing
+# Routing Traffic by Path with Azure Application Gateway
 
-Comprehensive documentation detailing the deployment of an Azure Application Gateway (`appgateway`) in the East US region configured with backend pools, public IP frontends, and path-based routing rules. The setup directs incoming HTTP traffic to designated backend Windows virtual machines (`vm1` and `vm2`) hosting tailored web applications (`Images Server` and `Videos Server`).
+## Objective
 
----
+Deploy an Azure Application Gateway in East US with a public frontend IP and two Windows backend virtual machines running IIS, then validate path-based routing to an Images Server and a Videos Server.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Application Gateway `appgateway`, Standard V2, availability zones 1, 2, and 3, East US
+- Frontend public IP address `gatewayip`, `40.121.122.178`
+- Virtual network `net1` with address space `10.1.0.0/16`
+- Windows virtual machines `vm1` and `vm2`, Standard B2s, Windows Server 2025 Datacenter
+- Network security group `vm1-nsg`
 
-| Resource Type | Resource Name | Specification / Tier | Region / Location |
-| :--- | :--- | :--- | :--- |
-| **Application Gateway** | `appgateway` | Standard V2 Tier, Zones 1, 2, 3 | East US[cite: 59] |
-| **Frontend Public IP** | `gatewayip` | Static Standard IPv4 (`40.121.122.178`) | East US[cite: 59] |
-| **Virtual Network** | `net1` | Address Space: `10.1.0.0/16` | East US[cite: 63] |
-| **Virtual Machine 1** | `vm1` | Standard B2s, Windows Server 2025 Datacenter | East US[cite: 64] |
-| **Virtual Machine 2** | `vm2` | Standard B2s, Windows Server 2025 Datacenter | East US[cite: 64] |
-| **Network Security Group** | `vm1-nsg` | Attached to backend virtual machine interfaces | East US[cite: 64] |
+![Resource group resources](images/01-resource-group-resources.png)
 
----
+## Implementation
 
-### Provisioned Environment Validation
+### 1. Review the virtual network
 
-![Resource Group Inventory](images/resources.png)
+Reviewed `net1` and its subnets for the Application Gateway and the backend pool.
 
-*Resource group inventory confirming successful provisioning of the Application Gateway, frontend IP, virtual network, and backend virtual machines.*
+![Virtual network overview](images/02-virtual-network-overview.png)
 
----
+### 2. Deploy the Application Gateway
 
-## 2. Step-by-Step Implementation
+Provisioned `appgateway` in the gateway subnet with the Standard V2 tier, zone redundancy across zones 1, 2, and 3, and frontend public IP address `40.121.122.178`.
 
-### Step 1: Inspect Virtual Network Configuration
+![Application Gateway overview](images/03-application-gateway-overview.png)
 
-Reviewed the core virtual network layout (`net1`) to verify address space allocation and subnet configurations designed to support Application Gateway and backend compute tiers.
+### 3. Install IIS on the backend virtual machines
 
-* **Virtual Network:** `net1`
-* **Address Space:** `10.1.0.0/16`
-* **Subnets Configured:** 2 Subnets (including dedicated Application Gateway and backend pool subnets)
+Connected to `vm1` and `vm2` over Remote Desktop and installed the Web Server (IIS) role on both machines.
 
-![Virtual Network Overview](images/net1.png)
+![Install IIS on VM1](images/04-install-iis-vm1.png)
 
-*Reviewing essentials and parameters for virtual network net1.*
+![Install IIS on VM2](images/05-install-iis-vm2.png)
 
----
+### 4. Configure the server web content
 
-### Step 2: Deploy and Verify Application Gateway
+Created the Images Server content under the `images` folder on `vm1` and the Videos Server content under the `videos` folder on `vm2`.
 
-Provisioned the Layer 7 load balancer (`appgateway`) within the gateway subnet, attaching a static public frontend IP and confirming zone redundancy.
+![Images Server content](images/06-images-server-content.png)
 
-* **Gateway Name:** `appgateway`[cite: 59]
-* **Tier:** Standard V2[cite: 59]
-* **Frontend Public IP:** `40.121.122.178` (`gatewayip`)[cite: 59]
-* **Availability Zones:** 1, 2, 3[cite: 59]
+![Videos Server content](images/07-videos-server-content.png)
 
-![Application Gateway Overview](images/appgateway-deployment.png)
+### 5. Verify the backend virtual machines
 
-*Confirming deployment success, tier properties, and public frontend IP binding for appgateway.*
+Reviewed both virtual machines in the portal. `vm1` used private IP address `10.1.0.4` and `vm2` used private IP address `10.1.0.5` in the backend pool subnet.
 
----
+![VM1 overview](images/08-vm1-overview.png)
 
-### Step 3: Install Internet Information Services on Backend VMs
+![VM2 overview](images/09-vm2-overview.png)
 
-Configured the backend compute instances (`vm1` and `vm2`) by establishing Remote Desktop sessions and installing the Web Server (IIS) role components.
+## Validation
 
-* **Target Instances:** `vm1` and `vm2`[cite: 64]
-* **Role Installed:** Web Server (IIS)
-* **Status:** Running and reachable
+Browsed to `http://40.121.122.178/images/Default.html` and received the Images Server page from `vm1`, then browsed to `http://40.121.122.178/videos/Default.html` and received the Videos Server page from `vm2`, confirming path-based routing through the Application Gateway.
 
-![Install IIS on VM1](images/install-iis-vm1.png)
+![Validate Images Server routing](images/10-validate-images-server-routing.png)
 
-*Validating the default IIS landing page on vm1.*
+![Validate Videos Server routing](images/11-validate-videos-server-routing.png)
 
-![Install IIS on VM2](images/install-iis-vm2.png)
+## Key Learnings
 
-*Validating the default IIS landing page on vm2.*
-
----
-
-### Step 4: Configure Server Web Content
-
-Customized the default web server directories on each backend instance to host dedicated content paths for content-based routing demonstration.
-
-* **Virtual Machine 1 (`vm1`):** Configured content directory hosting `Images Server` profile.
-* **Virtual Machine 2 (`vm2`):** Configured content directory hosting `Videos Server` profile.
-
-![Images Server Content](images/image-server.png)
-
-*Local file path check confirming the deployed Images Server index content.*
-
-![Videos Server Content](images/video-server.png)
-
-*Local file path check confirming the deployed Videos Server index content.*
-
----
-
-### Step 5: Verify Backend Virtual Machine Properties
-
-Inspected the backend virtual machine properties in the Azure Portal to confirm runtime allocation, sizing, and network binding for both instances.
-
-* **Virtual Machine 1 Details:** `vm1` bound to `net1/myBackendPool` subnet with private IP `10.1.0.4` and public IP `40.117.156.38`.
-* **Virtual Machine 2 Details:** `vm2` bound to `net1/myBackendPool` subnet with private IP `10.1.0.5`.
-
-![Virtual Machine 1 Overview](images/vm1.png)
-
-*Inspecting properties, private/public IP bindings, and network settings for vm1.*
-
-![Virtual Machine 2 Overview](images/vm2.png)
-
-*Inspecting properties, private/public IP bindings, and network settings for vm2.*
-
----
-
-### Step 6: Validate Application Gateway Routing Endpoints
-
-Tested end-to-end path-based routing through the Application Gateway frontend IP to ensure client requests correctly reach the respective backend pools.
-
-* **Images Path Routing:** `http://40.121.122.178/images/Default.html` routes to `vm1` backend pool.
-* **Videos Path Routing:** `http://40.121.122.178/videos/Default.html` routes to `vm2` backend pool.
-
-![Validate Images Server via Gateway](images/validation-image-server.png)
-
-*Browser validation confirming HTTP traffic routed successfully to the Images Server via Application Gateway.*
-
-![Validate Videos Server via Gateway](images/validtion-video-server.png)
-
-*Browser validation confirming HTTP traffic routed successfully to the Videos Server via Application Gateway.*
+- Azure Application Gateway Standard V2 deployment
+- Dedicated gateway and backend pool subnets
+- Installing IIS on Windows backend virtual machines
+- Path-based routing rules for different content paths
+- Validating Layer 7 routing through a frontend public IP
